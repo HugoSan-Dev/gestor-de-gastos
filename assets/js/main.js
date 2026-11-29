@@ -4,6 +4,7 @@ import { generarId } from './utils.js';
 import { required, maxLength } from './validator.js';
 import { initBalance, UpdateBalance } from './Storage/balanceLocalStorage.js';
 import { showBalance } from './controllers/balanceController.js';
+import { getRates,formatAmount } from './apis/openER.js';
 import showError from './ShowErrorForm/showError.js';
 import movementsComponent from './components/movementsComponents.js';
 import toastComponent from './components/toastComponent.js';
@@ -146,10 +147,71 @@ function hiddenFormMobile(){
         $expense.classList.remove("expense-show-mobile")
     })
 }
+async function initSelectMoney(){
+    const $pen = document.getElementById("pen");
+    const $usd = document.getElementById("usd");
+
+    const $labelInit = document.querySelectorAll(".label-init");
+
+    const KEY_MONEY_SELECT = "MONEY";
+    if (!$pen || !$usd) return;
+
+    let select = JSON.parse(localStorage.getItem(KEY_MONEY_SELECT)) || "PEN";
+
+    function updateActiveLabel(money) {
+        $labelInit.forEach(element => {
+            element.classList.toggle(
+                "money-active",
+                element.classList.contains(`label-${money.toLowerCase()}`)
+            );
+        });
+    }
+
+    updateActiveLabel(select);
+
+    $pen.addEventListener("click", async () => {
+        select = "PEN";
+        localStorage.setItem(KEY_MONEY_SELECT, JSON.stringify(select));
+        updateActiveLabel(select);
+        await loadingDom();
+    });
+
+    $usd.addEventListener("click", async () => {
+        select = "USD";
+        localStorage.setItem(KEY_MONEY_SELECT, JSON.stringify(select));
+        updateActiveLabel(select);
+        await loadingDom();
+    });
+}
+
+async function loadingDom(){
+    const rates = await getRates()
+    const KEY_MONEY_SELECT = "MONEY"
+    let select = JSON.parse(localStorage.getItem(KEY_MONEY_SELECT))
+    if(!select) select = 'PEN'
+
+    const $rowMovements = document.querySelectorAll(".row")
+    $rowMovements.forEach(element =>{
+        const amount = element.querySelector(".amount").getAttribute("attr-amount")
+        element.querySelector(".amount").textContent = formatAmount(amount,select,rates)
+    })
+
+    const $card = document.querySelector(".card-balance")
+    if(!$card) return console.warn("Error: No se encontro elemento en el DOM");
+
+    let $amount = $card.querySelector(".card-mount")
+    let cardAmount = $card.querySelector(".card-mount").getAttribute("attr-card-amount")
+    $amount.textContent = formatAmount(cardAmount,select,rates)
+
+    
+
+    
+}
 
 function initMethods() {
     initMovement()
     initBalance()
+    initSelectMoney()
 
     showBalance()
     allMovementController()
@@ -158,6 +220,7 @@ function initMethods() {
     filterCategoryMovement()
     showFormMobile()
     hiddenFormMobile()
+    getRates()
 }
 
 
