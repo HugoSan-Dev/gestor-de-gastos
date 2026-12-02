@@ -2,6 +2,7 @@ import { getBalance } from "../Storage/balanceLocalStorage.js";
 import { totalMovements } from "../Storage/movementsLocalStorage.js";
 import { currencyFormatter } from "../utils.js";
 import { getRates, formatAmount } from "../apis/openER.js";
+import { findLargestCategoryMovements } from "../Storage/movementsLocalStorage.js";
 
 async function showBalance(){
     const currentBalance = getBalance()
@@ -19,5 +20,18 @@ async function showBalance(){
 
 }
 
+function showHigherCategory(){
+    const KEY_MOVEMENT = "MOVEMENTS"
+    const movements = localStorage.getItem(KEY_MOVEMENT)
+    if(!movements) return console.warn("Error: No existen Movimientos") 
+    
+    const $card = document.querySelector(".card-category")
+    if(!$card) return console.warn("Error: No se encontro elemento en el DOM");
 
-export {showBalance}
+    const max = findLargestCategoryMovements()
+
+    $card.querySelector(".card-mount").textContent = `${max[0]}`
+}
+
+
+export {showBalance,showHigherCategory}

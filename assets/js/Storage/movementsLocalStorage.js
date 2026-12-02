@@ -31,6 +31,7 @@ function findByIdMovement(id){
 
     return found
 }
+
 function totalMovements(){
     let data = localStorage.getItem(key)
     if(!data) return console.log("Error: No se pudo obtener Movimientos - LS");
@@ -53,7 +54,26 @@ function findCategoryMovement(category){
     return findCategory
 }
 
+function findLargestCategoryMovements(){
+    const higher = []
+    const movements = getAllMovement()
+
+    for (const element of movements) {
+        if(higher[element.category]){
+            higher[element.category] += 1
+        }else{
+            higher[element.category] = 1
+        }
+    }
+
+    const max = Object.entries(higher).reduce((a,b) => b[1] > a[1] ? b : a)
+
+    return max
+}
+
+
 function registerMovement(...object){
+    console.log(...object)
     let data = localStorage.getItem(key)
     if (!data) return 0
 
@@ -75,5 +95,5 @@ function deleteMovement(id){
 }
 
 
-export {initMovement, getAllMovement, registerMovement, deleteMovement,findCategoryMovement, totalMovements}
+export {initMovement, getAllMovement, registerMovement, deleteMovement,findCategoryMovement, totalMovements,findLargestCategoryMovements}
 

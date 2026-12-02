@@ -44,7 +44,7 @@ export default async function movementsComponent(data){
     row.querySelector(".category").classList.add(`color-${category}-chip`)
 
     row.querySelector(".btn-delete").addEventListener("click",() =>{
-        $modal.querySelector('.modal-delete-description').textContent = `${description} - S/ ${amount.toFixed(2)}. Esta acción no se puede deshacer.`
+        $modal.querySelector('.modal-delete-description').textContent = `${description} - S/ ${Number(amount).toFixed(2)}. Esta acción no se puede deshacer.`
         $modal.dataset.id = id
         $modal.showModal();
     })

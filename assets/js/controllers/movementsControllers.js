@@ -40,6 +40,7 @@ function showCategoryMovementsControllers(category){
 }
 
 function registerMovementController(form){
+
     return registerMovement(form)
 }
 
