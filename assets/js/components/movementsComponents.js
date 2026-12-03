@@ -1,19 +1,13 @@
-import { getRates, formatAmount } from "../apis/openER.js";
-export default async function movementsComponent(data){
-    const $movements = document.getElementById("table-movements")
-    const $modal = document.getElementById("modal-delete")
-    if (!$movements || !$modal) return;
-    
-    const {id, description, createDate, category, amount} = data
-    const rates = await getRates()
+import { formatAmount } from "../apis/openER.js";
 
-    const KEY_MONEY_SELECT = "MONEY"
-    let select = JSON.parse(localStorage.getItem(KEY_MONEY_SELECT));
-    
-    if(!select) select = "PEN"
+export default function movementsComponent(data, { rates, select }){
+    const $modal = document.getElementById("modal-delete")
+    const {id, description, createDate, category, amount} = data
+    const formatted = formatAmount(amount, select, rates)
+
     const template = document.createElement("template")
     template.innerHTML = `
-        <div class="row" id="">
+        <div class="row">
             <div class="column">
                 <div class="point"></div>
             </div>
@@ -25,7 +19,7 @@ export default async function movementsComponent(data){
                 <p class="category"></p>
             </div>
             <div class="column amount"></div>
-            <div id="" class="column btn-delete">
+            <div class="column btn-delete">
                 <img class="icon-delete" src="assets/icons/delete.png" alt="Borrar">
             </div>
         </div>
@@ -33,22 +27,23 @@ export default async function movementsComponent(data){
 
     const row = template.content.firstElementChild;
     row.id = id
-    
+
     row.querySelector(".description").textContent = description
     row.querySelector(".date").textContent = createDate
     row.querySelector(".category").textContent = category
-    row.querySelector(".amount").textContent =` ${formatAmount(amount,select, rates)}`
-    row.querySelector(".amount").setAttribute("attr-amount",amount)
+    row.querySelector(".amount").textContent = formatted
+    row.querySelector(".amount").setAttribute("attr-amount", amount)
 
     row.querySelector(".point").classList.add(`color-${category}`)
     row.querySelector(".category").classList.add(`color-${category}-chip`)
 
-    row.querySelector(".btn-delete").addEventListener("click",() =>{
-        $modal.querySelector('.modal-delete-description').textContent = `${description} - S/ ${Number(amount).toFixed(2)}. Esta acción no se puede deshacer.`
+    row.querySelector(".btn-delete").addEventListener("click", () => {
+        if(!$modal) return
+        $modal.querySelector(".modal-delete-description").textContent =
+            `${description} - ${formatted}. Esta acción no se puede deshacer.`
         $modal.dataset.id = id
         $modal.showModal();
     })
-    $movements.prepend(row)
 
-    
+    return row
 }

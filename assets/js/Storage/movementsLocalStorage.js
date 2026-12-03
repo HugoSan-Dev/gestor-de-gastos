@@ -2,98 +2,123 @@ import { movementsData } from "../config/movementsConfig.js"
 
 const key = "MOVEMENTS"
 
-function initMovement(){
-    if (localStorage.getItem(key)?? false) return
+function initMovement() {
+    if (localStorage.getItem(key) ?? false) return
     localStorage.setItem(key, JSON.stringify(movementsData))
 }
 
-function getAllMovement(){
-    let data = localStorage.getItem(key)
-    if(!data) return console.log("Error: No se pudo obtener Movimientos - LS")
-    
+function getAllMovement() {
+    const data = localStorage.getItem(key)
+    if (!data) {
+        console.log("Error: No se pudo obtener Movimientos - LS")
+        return []
+    }
     return JSON.parse(data)
 }
 
-function findByIdMovement(id){
-    let data = localStorage.getItem(key)
-    if(!data) return console.log("Error: No se pudo obtener Movimientos - LS")
-    const movements = JSON.parse(data)
-
-    let found = ""
-    for(const key in movements) {
-        const dataID = movements[key].id
-        if(dataID == id){
-            found = movements[key]
-            movements.splice(key,1)
-        }
-    }
-    localStorage.setItem(key,JSON.stringify(movements))
-
-    return found
+function totalMovements() {
+    return getAllMovement().length
 }
 
-function totalMovements(){
-    let data = localStorage.getItem(key)
-    if(!data) return console.log("Error: No se pudo obtener Movimientos - LS");
-    return JSON.parse(data).length
+function findCategoryMovement(category) {
+    return getAllMovement().filter(m => m.category == category)
 }
 
-function findCategoryMovement(category){
-    let data = localStorage.getItem(key)
-    let findCategory = []
-    if(!data) return console.log("Error: No se pudo obtener Movimientos - LS")
-
-    const movements = JSON.parse(data)
-
-    for(const key in movements) {
-        const dateCategory = movements[key].category
-        if(category == dateCategory){
-            findCategory.push(movements[key])
-        }
-    }
-    return findCategory
-}
-
-function findLargestCategoryMovements(){
-    const higher = []
+function findLargestCategoryMovements(byAmount = false) {
+    const higher = {}
     const movements = getAllMovement()
 
+    if (movements.length === 0) return null
+
+    let total = 0
+
     for (const element of movements) {
-        if(higher[element.category]){
-            higher[element.category] += 1
-        }else{
-            higher[element.category] = 1
+        const value = byAmount ? Number(element.amount) : 1
+        total += value
+
+        if (higher[element.category]) {
+            higher[element.category] += value
+        } else {
+            higher[element.category] = value
         }
     }
 
-    const max = Object.entries(higher).reduce((a,b) => b[1] > a[1] ? b : a)
+    if (total === 0) return null
 
-    return max
+    const [category, value] = Object.entries(higher).reduce((a, b) => b[1] > a[1] ? b : a)
+    const percentage = Number(((value / total) * 100).toFixed(2))
+
+    return { category, value, percentage }
 }
 
+function getAverageMovements() {
+    const movements = getAllMovement()
+    if (movements.length === 0) return null
 
-function registerMovement(...object){
-    console.log(...object)
-    let data = localStorage.getItem(key)
+    let total = 0
+    for (const element of movements) {
+        total += Number(element.amount)
+    }
+
+    const count = movements.length
+    const average = Number((total / count).toFixed(2))
+
+    return { average, count }
+}
+
+function normalize(text) {
+    return String(text)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim()
+}
+
+function searchMovements(query = "", category = "all") {
+    const movements = getAllMovement()
+    const search = normalize(query)
+
+    return movements.filter(m => {
+        const matchCategory = category === "all" || m.category === category
+        const matchSearch = search === ""
+            || normalize(m.description).includes(search)
+            || String(m.amount).includes(search)
+
+        return matchCategory && matchSearch
+    })
+}
+
+function registerMovement(...object) {
+    const data = localStorage.getItem(key)
     if (!data) return 0
 
-    let dataparse =JSON.parse(data)
-    dataparse.push(...object)
+    const movements = JSON.parse(data)
+    movements.push(...object)
 
-    localStorage.setItem(key, JSON.stringify(dataparse))
+    localStorage.setItem(key, JSON.stringify(movements))
 
     return 1
 }
 
-function deleteMovement(id){
-    const $element = document.getElementById(id)
-    $element.remove()
+function deleteMovement(id) {
+    const movements = getAllMovement()
+    const index = movements.findIndex(m => m.id == id)
+    if (index === -1) return null
 
-    let found = findByIdMovement(id)
-    console.log(found)
-    return found
+    const [deleted] = movements.splice(index, 1)
+    localStorage.setItem(key, JSON.stringify(movements))
+
+    return deleted
 }
 
-
-export {initMovement, getAllMovement, registerMovement, deleteMovement,findCategoryMovement, totalMovements,findLargestCategoryMovements}
-
+export {
+    initMovement,
+    getAllMovement,
+    registerMovement,
+    deleteMovement,
+    findCategoryMovement,
+    totalMovements,
+    findLargestCategoryMovements,
+    getAverageMovements,
+    searchMovements
+}

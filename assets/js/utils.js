@@ -15,4 +15,13 @@ const currencyFormatter = (amount, currency = 'PEN') => {
     }).format(amount);
 };
 
-export { generarId, hoy, fechaFormateada,currencyFormatter };
+function getSelectedCurrency(){
+    const KEY_MONEY_SELECT = "MONEY"
+    try {
+        return JSON.parse(localStorage.getItem(KEY_MONEY_SELECT)) || "PEN"
+    } catch {
+        return "PEN"
+    }
+}
+
+export { generarId, hoy, fechaFormateada,currencyFormatter, getSelectedCurrency};

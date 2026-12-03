@@ -1,12 +1,11 @@
-import { allMovementController, registerMovementController, deleteMovementController, showCategoryMovementsControllers } from '../js/controllers/movementsControllers.js';
+import { allMovementController, registerMovementController, deleteMovementController, showCategoryMovementsControllers, searchMovementsController } from '../js/controllers/movementsControllers.js';
 import { initMovement } from './Storage/movementsLocalStorage.js';
-import { generarId } from './utils.js';
+import { generarId, getSelectedCurrency } from './utils.js';
 import { required, maxLength } from './validator.js';
 import { initBalance, UpdateBalance } from './Storage/balanceLocalStorage.js';
-import { showBalance, showHigherCategory } from './controllers/balanceController.js';
+import { refreshSummary } from './controllers/balanceController.js';
 import { getRates, formatAmount } from './apis/openER.js';
 import showError from './ShowErrorForm/showError.js';
-import movementsComponent from './components/movementsComponents.js';
 import toastComponent from './components/toastComponent.js';
 
 function readForm() {
@@ -18,7 +17,6 @@ function readForm() {
     }
 }
 
-
 function hasErrors(data, $form) {
     const schema = {
         description: [required(data.description.value), maxLength(data.description.value, 30)],
@@ -28,7 +26,6 @@ function hasErrors(data, $form) {
     }
 
     if (showError(schema, $form)) return true;
-
 
     if (!(Number(data.amount.value) > 0)) {
         alert("El monto no puede ser menor que 0")
@@ -60,7 +57,7 @@ function saveMovement(movement) {
 async function renderCurrency() {
     try {
         const rates = await getRates();
-        const money = getSelectedMoney();
+        const money = getSelectedCurrency();
 
         document.querySelectorAll('.row .amount').forEach($amount => {
             $amount.textContent = formatAmount($amount.getAttribute('attr-amount'), money, rates);
@@ -74,7 +71,6 @@ async function renderCurrency() {
         console.error('No se pudo convertir la moneda:', error);
     }
 }
-
 
 function handleSubmit(event) {
     event.preventDefault()
@@ -95,9 +91,6 @@ function handleSubmit(event) {
 
     if (!saveMovement(movement)) return;
 
-    movementsComponent(movement);
-
-
     toastComponent({
         id: movement.id,
         icon: 'assets/icons/check.png',
@@ -107,9 +100,7 @@ function handleSubmit(event) {
 
     $form.reset();
     $form.classList.remove('expense-show-mobile');
-    showBalance()
-    showHigherCategory()
-    renderCurrency()
+    refreshSummary()
 }
 
 function initMovementForm() {
@@ -137,48 +128,50 @@ function deleteMovementForm() {
             description: "Gasto eliminado",
             recover: 1
         }
-        let elementDelete = deleteMovementController($modal.getAttribute("data-id"))
+        const elementDelete = deleteMovementController($modal.dataset.id)
 
         $modal.dataset.id = ""
         $modal.querySelector('.modal-delete-description').textContent = ""
-
         $modal.close()
-        toastComponent(toast, elementDelete)
-        showHigherCategory()
 
+        // toastComponent devuelve el saldo y refresca las tarjetas
+        toastComponent(toast, elementDelete)
     })
 }
 
-
 function filterCategoryMovement() {
-    let $filtersItems = document.querySelectorAll(".filters-item")
-    if (!$filtersItems) return
+    const $filtersItems = document.querySelectorAll(".filters-item")
     $filtersItems.forEach(filter => {
         filter.addEventListener("click", () => {
             const category = filter.id
             activeCategoryElement(category)
             if (category !== "all") return showCategoryMovementsControllers(category)
             allMovementController()
-            showHigherCategory()
         })
     })
 }
 
 function activeCategoryElement(category) {
-    const $categorys = document.querySelectorAll(".filters-item")
-    $categorys.forEach(element => {
-        if (element.classList.contains("filters-item-active")) {
-            return element.classList.remove("filters-item-active")
-        }
+    document.querySelectorAll(".filters-item").forEach(element => {
+        element.classList.remove("filters-item-active")
     })
     document.getElementById(category).classList.add("filters-item-active")
+}
+
+function initSearch() {
+    const $form = document.querySelector(".search-movements")
+    const $input = document.querySelector(".input-search")
+    if (!$form || !$input) return
+
+    $form.addEventListener("submit", e => e.preventDefault())
+    $input.addEventListener("input", e => searchMovementsController(e.target.value))
 }
 
 function showFormMobile() {
     const btnAddMobile = document.querySelector(".btn-add-mobile")
     const $expense = document.querySelector(".expense")
+    if (!btnAddMobile || !$expense) return
     btnAddMobile.addEventListener("click", () => {
-        console.log($expense)
         $expense.classList.add("expense-show-mobile")
     })
 }
@@ -186,21 +179,18 @@ function showFormMobile() {
 function hiddenFormMobile() {
     const btnExitMobile = document.querySelector(".btn-exit")
     const $expense = document.querySelector(".expense")
+    if (!btnExitMobile || !$expense) return
     btnExitMobile.addEventListener("click", () => {
-        console.log($expense)
         $expense.classList.remove("expense-show-mobile")
     })
 }
-async function initSelectMoney() {
+
+function initSelectMoney() {
     const $pen = document.getElementById("pen");
     const $usd = document.getElementById("usd");
-
     const $labelInit = document.querySelectorAll(".label-init");
-
     const KEY_MONEY_SELECT = "MONEY";
     if (!$pen || !$usd) return;
-
-    let select = JSON.parse(localStorage.getItem(KEY_MONEY_SELECT)) || "PEN";
 
     function updateActiveLabel(money) {
         $labelInit.forEach(element => {
@@ -211,45 +201,17 @@ async function initSelectMoney() {
         });
     }
 
-    updateActiveLabel(select);
+    async function changeMoney(money) {
+        localStorage.setItem(KEY_MONEY_SELECT, JSON.stringify(money));
+        updateActiveLabel(money);
+        await renderCurrency();
+        refreshSummary()
+    }
 
-    $pen.addEventListener("click", async () => {
-        select = "PEN";
-        localStorage.setItem(KEY_MONEY_SELECT, JSON.stringify(select));
-        updateActiveLabel(select);
-        await loadingDom();
-    });
+    updateActiveLabel(getSelectedCurrency());
 
-    $usd.addEventListener("click", async () => {
-        select = "USD";
-        localStorage.setItem(KEY_MONEY_SELECT, JSON.stringify(select));
-        updateActiveLabel(select);
-        await loadingDom();
-    });
-}
-
-async function loadingDom() {
-    const rates = await getRates()
-    const KEY_MONEY_SELECT = "MONEY"
-    let select = JSON.parse(localStorage.getItem(KEY_MONEY_SELECT))
-    if (!select) select = 'PEN'
-
-    const $rowMovements = document.querySelectorAll(".row")
-    $rowMovements.forEach(element => {
-        const amount = element.querySelector(".amount").getAttribute("attr-amount")
-        element.querySelector(".amount").textContent = formatAmount(amount, select, rates)
-    })
-
-    const $card = document.querySelector(".card-balance")
-    if (!$card) return console.warn("Error: No se encontro elemento en el DOM");
-
-    let $amount = $card.querySelector(".card-mount")
-    let cardAmount = $card.querySelector(".card-mount").getAttribute("attr-card-amount")
-    $amount.textContent = formatAmount(cardAmount, select, rates)
-
-
-
-
+    $pen.addEventListener("click", () => changeMoney("PEN"));
+    $usd.addEventListener("click", () => changeMoney("USD"));
 }
 
 function init() {
@@ -258,15 +220,14 @@ function init() {
     initSelectMoney()
     initMovementForm()
 
-    showBalance()
-    showHigherCategory()
+    refreshSummary()
     allMovementController()
+
     deleteMovementForm()
     filterCategoryMovement()
+    initSearch()
     showFormMobile()
     hiddenFormMobile()
-    getRates()
 }
-
 
 window.addEventListener('DOMContentLoaded', init)

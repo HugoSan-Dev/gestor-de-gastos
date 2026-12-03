@@ -1,45 +1,47 @@
-import movementsComponent from "./movementsComponents.js"
 import { registerMovementController } from "../controllers/movementsControllers.js"
 import { UpdateBalance } from "../Storage/balanceLocalStorage.js"
-import { showBalance } from "../controllers/balanceController.js"
+import { refreshSummary } from "../controllers/balanceController.js"
 
 export default function toastComponent(data, movement){
     const $toast = document.querySelector(".toast")
     if(!$toast) return
 
-    const {id, icon, type , description, recover = "none"} = data
-    console.log(data)
+    const {id, icon, type, description, recover = "none"} = data
 
     const template = document.createElement("template")
     template.innerHTML = `
         <div class="${type}">
             <div class="toast-description d-flex g-1 a-items-center">
                 <img src="${icon}" alt="icon">
-                ${description}
+                <span class="toast-text"></span>
             </div>
-            <p data-id-toast="${recover === "none" ? "" : id }" class="${recover === "none" ? "hidden" : "toast-deshacer show-item"}">Deshacer</p>
+            <p data-id-toast="${recover === "none" ? "" : id}" class="${recover === "none" ? "hidden" : "toast-deshacer show-item"}">Deshacer</p>
         </div>
-    `
+    `.trim()
 
     const toast = template.content.firstElementChild
+    toast.querySelector(".toast-text").textContent = description
     $toast.prepend(toast)
-    
-    setTimeout(() =>{
-        if(!toast) return
-        toast.remove()
-    },9000)
 
-    const toasteDeshacer = toast.querySelector(".toast-deshacer")
-    if(!toasteDeshacer) return
-    UpdateBalance(movement.amount,'increment')
-    showBalance()
-    toasteDeshacer.addEventListener("click", () =>{
+    const timer = setTimeout(() => toast.remove(), 9000)
+
+    const $deshacer = toast.querySelector(".toast-deshacer")
+    if(!$deshacer || !movement) return
+
+    UpdateBalance(movement.amount, 'increment')
+    refreshSummary()
+
+    let used = false
+
+    $deshacer.addEventListener("click", () => {
+        if(used) return
+        used = true
+
+        clearTimeout(timer)
+        toast.remove()
+
+        UpdateBalance(movement.amount, 'decrement')
         registerMovementController(movement)
-        movementsComponent(movement)
-        UpdateBalance(movement.amount,'decrement')
-        showBalance()
-        toast.remove()
-    })
-    
-
+        refreshSummary()
+    }, { once: true })
 }
